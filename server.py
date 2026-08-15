@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+import base64
+import json
+import os
+import time
+import urllib.error
+import urllib.request
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from uuid import uuid4
+
+
+OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
+OPENAI_BASE = "https://api.openai.com/v1"
+DATA_DIR = Path("data")
+INCIDENTS_PATH = DATA_DIR / "incidents.json"
+
+CLASSIFIER_PROMPT = """You are Nivaran, a scam-call analysis engine. You receive a transcript
+chunk of a phone/video call, possibly in Hindi, Hinglish, or English.
+Classify statements into these categories. Return ONLY valid JSON, no
+markdown, no preamble:
+{
+  "language": "hi" | "en" | "hinglish",
+  "authority_claims": ["short quote or paraphrase"],
+  "fear_tactics": ["..."],
+  "urgency_signals": ["..."],
+  "secret_info_requests": ["..."],
+  "phishing_links": ["..."],
+  "risk_score": integer 0-100
+}
+If a category has no matches, return an empty array. Do not invent
+content not present in the transcript. Put requests to click a link,
+open a WhatsApp/website link, install an app, scan a QR code, or press
+a suspicious link under phishing_links."""
+
+
+def load_incidents():
+    DATA_DIR.mkdir(exist_ok=True)
+    if not INCIDENTS_PATH.exists():
+        INCIDENTS_PATH.write_text("[]", encoding="utf-8")
+    return json.loads(INCIDENTS_PATH.read_text(encoding="utf-8"))
+
+
+def save_incident(incident):
+    incidents = load_incidents()
+    incidents.append(incident)
+    INCIDENTS_PATH.write_text(json.dumps(incidents[-100:], indent=2), encoding="utf-8")
+
+
+def local_analyze(transcript):
+    text = transcript.lower()
+    authority_terms = ["police", "cyber", "bank", "rbi", "court", "aadhaar", "income tax"]
+    fear_terms = ["fir", "warrant", "arrest", "illegal", "block", "freeze", "case"]
+    urgency_terms = ["abhi", "immediately", "urgent", "now", "jaldi", "within", "today"]
+    secret_terms = ["otp", "pin", "password", "cvv", "upi", "card", "account"]
+    phishing_terms = ["link", "url", "website", "qr", "scan", "click", "dabaiye", "dabao", "open", "download", "install"]
+    has_hindi = any(word in text for word in ["hai", "hoon", "aap", "nahi", "batao", "warna", "karo"])
+    has_english = any(word in text for word in ["police", "otp", "warrant", "bank", "account", "verify"])
+    language = "hinglish" if has_hindi and has_english else "hi" if has_hindi else "en"
+
+    def hits(terms, label):
+        return [f"{label}: {transcript}"] if any(term in text for term in terms) else []
+
+    analysis = {
+        "language": language,
+        "authority_claims": hits(authority_terms, "Authority claim"),
+        "fear_tactics": hits(fear_terms, "Fear tactic"),
+        "urgency_signals": hits(urgency_terms, "Urgency signal"),
+        "secret_info_requests": hits(secret_terms, "Secret request"),
+        "phishing_links": hits(phishing_terms, "Phishing link"),
+        "risk_score": 0,
+    }
+    score = 12
+    score += 22 if analysis["authority_claims"] else 0
+    score += 22 if analysis["fear_tactics"] else 0
+    score += 18 if analysis["urgency_signals"] else 0
+    score += 32 if analysis["secret_info_requests"] else 0
+    score += 28 if analysis["phishing_links"] else 0
+    analysis["risk_score"] = min(score, 98)
+    return analysis
+
+
+def openai_request(path, payload):
+    if not OPENAI_API_KEY:
+        raise RuntimeError("OPENAI_API_KEY is not set")
+    req = urllib.request.Request(
+        f"{OPENAI_BASE}{path}",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {OPENAI_API_KEY}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=30) as res:
+        return json.loads(res.read().decode("utf-8"))
+
+
+def transcribe_audio(audio_bytes, filename, mime_type):
+    if not OPENAI_API_KEY:
+        raise RuntimeError("OPENAI_API_KEY is not set")
+
+    boundary = "----nivaran-boundary"
+    parts = []
+
+    def add_field(name, value):
+        parts.append(
+            f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="{name}"\r\n\r\n'
+            f"{value}\r\n".encode("utf-8")
+        )
+
+    add_field("model", "whisper-1")
+    add_field("response_format", "json")
+    parts.append(
+        (
+            f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="file"; filename="{filename}"\r\n'
+            f"Content-Type: {mime_type}\r\n\r\n"
+        ).encode("utf-8")
+        + audio_bytes
+        + b"\r\n"
+    )
+    parts.append(f"--{boundary}--\r\n".encode("utf-8"))
+
+    req = urllib.request.Request(
+        f"{OPENAI_BASE}/audio/transcriptions",
+        data=b"".join(parts),
+        headers={
+            "Authorization": f"Bearer {OPENAI_API_KEY}",
+            "Content-Type": f"multipart/form-data; boundary={boundary}",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=45) as res:
+        return json.loads(res.read().decode("utf-8"))
+
+
+class NivaranHandler(SimpleHTTPRequestHandler):
+    def send_json(self, status, payload):
+        body = json.dumps(payload).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def read_json(self):
+        length = int(self.headers.get("Content-Length", "0"))
+        if length <= 0:
+            return {}
+        return json.loads(self.rfile.read(length).decode("utf-8"))
+
+    def do_POST(self):
+        if self.path == "/api/session":
+            self.handle_session()
+            return
+        if self.path == "/api/transcribe":
+            self.handle_transcribe()
+            return
+        if self.path == "/api/analyze":
+            self.handle_analyze()
+            return
+        self.send_json(404, {"error": "Not found"})
+
+    def do_GET(self):
+        if self.path == "/api/health":
+            self.send_json(200, {"ok": True, "openai_key": bool(OPENAI_API_KEY)})
+            return
+        if self.path == "/api/incidents":
+            self.send_json(200, {"incidents": load_incidents()})
+            return
+        super().do_GET()
+
+    def handle_session(self):
+        self.send_json(
+            200,
+            {
+                "session_id": f"nvr_{uuid4().hex[:12]}",
+                "started_at": int(time.time()),
+                "mode": "live-mic",
+            },
+        )
+
+    def handle_transcribe(self):
+        try:
+            data = self.read_json()
+            audio_b64 = data.get("audio_base64", "")
+            mime_type = data.get("mime_type") or "audio/webm"
+            filename = data.get("filename") or "nivaran-chunk.webm"
+            if not audio_b64:
+                self.send_json(400, {"error": "Missing audio_base64"})
+                return
+            result = transcribe_audio(base64.b64decode(audio_b64), filename, mime_type)
+            print("Whisper raw response:", json.dumps(result, ensure_ascii=False))
+            self.send_json(200, {"text": result.get("text", "").strip(), "raw": result})
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")
+            self.send_json(exc.code, {"error": "OpenAI transcription failed", "detail": detail})
+        except Exception as exc:
+            self.send_json(503, {"error": str(exc)})
+
+    def handle_analyze(self):
+        try:
+            data = self.read_json()
+            transcript = (data.get("transcript") or "").strip()
+            if not transcript:
+                self.send_json(400, {"error": "Missing transcript"})
+                return
+            if OPENAI_API_KEY:
+                result = openai_request(
+                    "/chat/completions",
+                    {
+                        "model": "gpt-4o-mini",
+                        "response_format": {"type": "json_object"},
+                        "messages": [
+                            {"role": "system", "content": CLASSIFIER_PROMPT},
+                            {"role": "user", "content": transcript},
+                        ],
+                        "temperature": 0,
+                    },
+                )
+                analysis = json.loads(result["choices"][0]["message"]["content"])
+            else:
+                analysis = local_analyze(transcript)
+            print("Classifier response:", json.dumps(analysis, ensure_ascii=False))
+            incident = {
+                "id": f"evt_{uuid4().hex[:10]}",
+                "session_id": data.get("session_id"),
+                "created_at": int(time.time()),
+                "transcript": transcript,
+                "analysis": analysis,
+            }
+            save_incident(incident)
+            self.send_json(200, {**analysis, "incident_id": incident["id"]})
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")
+            self.send_json(exc.code, {"error": "OpenAI analysis failed", "detail": detail})
+        except Exception as exc:
+            self.send_json(503, {"error": str(exc)})
+
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", "8000"))
+    server = ThreadingHTTPServer(("127.0.0.1", port), NivaranHandler)
+    print(f"Nivaran running at http://localhost:{port}/live.html")
+    server.serve_forever()

@@ -1,0 +1,1 @@
+document.querySelector('#simulate').onclick=()=>location.href='live.html';document.querySelector('#end').onclick=()=>location.href='index.html';document.querySelector('#copy').onclick=()=>location.href='live.html';document.querySelector('#vault').onclick=()=>location.href='vault.html';document.querySelector('#mic').onclick=()=>location.href='live.html';

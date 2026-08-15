@@ -1,0 +1,50 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>WhatsApp Video Sentinel - Nivaran</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{--ink:#0d241d;--line:#d7dfd7;--paper:#f5f4ef;--wa:#1daa61;--danger:#d94f37;--mint:#c9f3d0}
+    *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:Manrope}.screen{min-height:100vh;display:grid;grid-template-columns:minmax(360px,.9fr) 1fr}.phone{background:#101815;padding:28px;display:grid;place-items:center}.call{width:min(430px,92vw);aspect-ratio:9/16;border-radius:36px;background:#102018;box-shadow:0 24px 70px #0009;overflow:hidden;position:relative;color:white}.top{position:absolute;z-index:2;top:0;left:0;right:0;padding:20px;background:linear-gradient(#000b,#0000);display:flex;align-items:center;justify-content:space-between}.badge{font:11px "DM Mono";background:#ffffff1f;border:1px solid #ffffff33;border-radius:18px;padding:8px 10px}.avatar{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(circle at 50% 32%,#244c39,#101815 58%)}.face{width:210px;height:260px;border-radius:42% 42% 34% 34%;background:#c79671;position:relative;box-shadow:0 0 0 18px #253b35}.face:before{content:"POLICE";position:absolute;top:-54px;left:50%;transform:translateX(-50%);background:#1f2d34;color:#fff;padding:12px 28px;border-radius:8px 8px 4px 4px;font:800 22px Manrope}.face:after{content:"";position:absolute;left:48px;right:48px;bottom:58px;height:12px;border-radius:20px;background:#4b2d25}.face.talking:after{animation:talk .28s infinite alternate}.eye{position:absolute;top:94px;width:18px;height:18px;border-radius:50%;background:#221}.eye.l{left:58px}.eye.r{right:58px}.uniform{position:absolute;bottom:0;left:0;right:0;height:170px;background:#2f4a55;clip-path:polygon(0 35%,50% 0,100% 35%,100% 100%,0 100%)}.self{position:absolute;right:18px;bottom:116px;width:105px;height:145px;border-radius:20px;background:#1b3028;border:2px solid #ffffff44;display:grid;place-items:center;color:#c8e7d0;font:11px "DM Mono";z-index:3}.caption{position:absolute;left:22px;right:22px;bottom:105px;z-index:5;background:#0009;border:1px solid #ffffff2e;border-radius:14px;padding:12px;font-size:13px;line-height:1.45;opacity:0;transform:translateY(10px);transition:.35s}.caption.show{opacity:1;transform:none}.liveDot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--wa);margin-right:7px;box-shadow:0 0 0 0 #1daa6199;animation:pulse 1s infinite}.controls{position:absolute;left:0;right:0;bottom:0;padding:22px;display:flex;justify-content:center;gap:16px;background:linear-gradient(#0000,#000b);z-index:4}.ctrl{width:58px;height:58px;border-radius:50%;border:0;color:white;font-size:22px;cursor:pointer}.ctrl.green{background:var(--wa)}.ctrl.red{background:#d94f37}.ctrl.dark{background:#ffffff22}.panel{padding:38px 44px;overflow:auto}.nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:26px}.nav a{color:#197457;text-decoration:none;font-weight:800}.eyebrow{font:12px "DM Mono";letter-spacing:1.6px;color:#197457}.panel h1{font-size:48px;line-height:1.02;letter-spacing:-2px;margin:8px 0 16px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.card{border:1px solid var(--line);background:#fffefa;border-radius:10px;padding:18px}.card b{display:block;font:12px "DM Mono";color:#197457;margin-bottom:10px}.meter{height:10px;background:#f1c8ba;border-radius:999px;overflow:hidden}.meter i{display:block;width:8%;height:100%;background:var(--danger);transition:.5s}.event{display:grid;grid-template-columns:82px 1fr auto;gap:12px;align-items:start;border-bottom:1px solid #e7ece7;padding:12px 0;animation:rise .36s}.event small{font:11px "DM Mono";color:var(--danger)}.event p{margin:0;font-size:14px;line-height:1.45}.tag{font:10px "DM Mono";border-radius:999px;background:#fff0eb;color:#a53d28;padding:6px 8px}.btn{border:0;border-radius:9px;background:var(--ink);color:white;font:800 14px Manrope;padding:14px 18px;cursor:pointer}.btn.safe{background:var(--mint);color:#124231}.btn:disabled{opacity:.55}.status{font:13px "DM Mono";color:#687a72}.challenge{font:800 34px "DM Mono";color:#197457}.route{margin-top:14px;line-height:1.65;color:#5f6f68}@keyframes talk{from{height:8px;left:62px;right:62px}to{height:22px;left:72px;right:72px}}@keyframes pulse{to{box-shadow:0 0 0 9px #1daa6100}}@keyframes rise{from{opacity:0;transform:translateY(8px)}}@media(max-width:850px){.screen{grid-template-columns:1fr}.panel h1{font-size:36px}.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <main class="screen">
+    <section class="phone">
+      <div class="call">
+        <div class="top"><span>WhatsApp Video</span><span class="badge" id="callStatus">Incoming</span></div>
+        <div class="avatar"><div class="face" id="face"><i class="eye l"></i><i class="eye r"></i></div><div class="uniform"></div></div>
+        <div class="self">YOUR CAMERA<br>PROTECTED</div>
+        <div class="caption" id="caption"><span class="liveDot"></span>Tap answer to start realtime sync.</div>
+        <div class="controls">
+          <button class="ctrl dark" id="scan">◉</button>
+          <button class="ctrl red" id="reject">✕</button>
+          <button class="ctrl green" id="answer">✓</button>
+        </div>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="nav"><a href="live.html">← Live Shield</a><span class="status" id="session">video session not started</span></div>
+      <p class="eyebrow">VIDEO SENTINEL · WHATSAPP IMPERSONATION</p>
+      <h1>Fake police video calls now hit the same proof wall.</h1>
+      <div class="grid">
+        <article class="card"><b>VISUAL CLAIM</b><p id="visual">Uniform + police title detected as a claim, not proof.</p></article>
+        <article class="card"><b>PRESSURE SCORE</b><div class="challenge" id="score">08</div><div class="meter"><i id="bar"></i></div></article>
+      </div>
+      <article class="card" style="margin-top:14px"><b>LIVE INCIDENT STREAM</b><div id="events"></div></article>
+      <div class="grid" style="margin-top:14px">
+        <button class="btn" id="run">Run WhatsApp scam simulation</button>
+        <button class="btn safe" id="transfer" disabled>Transfer to Proof-of-Authority</button>
+      </div>
+      <article class="card" style="margin-top:14px">
+        <b>PRIVATE NVR CHALLENGE</b>
+        <div class="challenge" id="code">Waiting...</div>
+        <p class="route" id="route">When video + authority + urgency + secret request align, Nivaran generates an off-call verification route.</p>
+      </article>
+    </section>
+  </main>
+  <script src="video.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+# Changelog
+
+## Unreleased
+
+### Security and privacy
+- The server only serves the prototype's HTML, JS, CSS and image files. `data/incidents.json`, `.git` and `server.py` were previously downloadable.
+- The incident vault stores a privacy fingerprint (language, signal tags, risk score) instead of the full transcript, matching the "What we actually store" panel. Transcripts and Whisper output are no longer printed to the console.
+
+### Fixed
+- Scam keywords are matched as whole words, so "know", "shopping" or "first" no longer count as urgency, a PIN request or an FIR threat. Applies to both the server and browser fallbacks.
+- The vault lives next to `server.py` whatever folder the server is started from, writes are locked and atomic, and a missing or corrupt file reads as empty.
+- Malformed API requests return `400` with a reason instead of `503`, and request bodies are limited to 35 MB.
+- API routes work with query strings and trailing slashes.
+- OpenAI classifier output is normalised (lists, known language, score clamped to 0-100).
+
+### Changed
+- `data/incidents.json` is no longer tracked in git; the server creates it.

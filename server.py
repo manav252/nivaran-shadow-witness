@@ -19,6 +19,8 @@ STATIC_DIR = Path(__file__).resolve().parent
 DATA_DIR = STATIC_DIR / "data"
 INCIDENTS_PATH = DATA_DIR / "incidents.json"
 MAX_INCIDENTS = 100
+# Whisper accepts files up to 25 MB; base64 adds about a third on top.
+MAX_BODY_BYTES = 35 * 1024 * 1024
 _incidents_lock = threading.Lock()
 STATIC_SUFFIXES = {".html", ".js", ".css", ".png", ".jpg", ".jpeg", ".svg", ".ico", ".webp", ".gif"}
 
@@ -189,6 +191,10 @@ def is_public_path(url_path):
     return path.suffix.lower() in STATIC_SUFFIXES
 
 
+class BadRequest(Exception):
+    pass
+
+
 class NivaranHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(STATIC_DIR), **kwargs)
@@ -202,10 +208,21 @@ class NivaranHandler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def read_json(self):
-        length = int(self.headers.get("Content-Length", "0"))
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            raise BadRequest("Invalid Content-Length") from None
         if length <= 0:
             return {}
-        return json.loads(self.rfile.read(length).decode("utf-8"))
+        if length > MAX_BODY_BYTES:
+            raise BadRequest("Request body is too large")
+        try:
+            data = json.loads(self.rfile.read(length).decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            raise BadRequest("Request body must be valid JSON") from None
+        if not isinstance(data, dict):
+            raise BadRequest("Request body must be a JSON object")
+        return data
 
     def do_POST(self):
         if self.path == "/api/session":
@@ -251,14 +268,22 @@ class NivaranHandler(SimpleHTTPRequestHandler):
     def handle_transcribe(self):
         try:
             data = self.read_json()
-            audio_b64 = data.get("audio_base64", "")
+            audio_b64 = data.get("audio_base64") or ""
+            if not isinstance(audio_b64, str):
+                raise BadRequest("audio_base64 must be a string")
             mime_type = data.get("mime_type") or "audio/webm"
             filename = data.get("filename") or "nivaran-chunk.webm"
             if not audio_b64:
                 self.send_json(400, {"error": "Missing audio_base64"})
                 return
-            result = transcribe_audio(base64.b64decode(audio_b64), filename, mime_type)
+            try:
+                audio_bytes = base64.b64decode(audio_b64, validate=True)
+            except ValueError:
+                raise BadRequest("audio_base64 is not valid base64") from None
+            result = transcribe_audio(audio_bytes, filename, mime_type)
             self.send_json(200, {"text": result.get("text", "").strip(), "raw": result})
+        except BadRequest as exc:
+            self.send_json(400, {"error": str(exc)})
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")
             self.send_json(exc.code, {"error": "OpenAI transcription failed", "detail": detail})
@@ -268,7 +293,10 @@ class NivaranHandler(SimpleHTTPRequestHandler):
     def handle_analyze(self):
         try:
             data = self.read_json()
-            transcript = (data.get("transcript") or "").strip()
+            transcript = data.get("transcript") or ""
+            if not isinstance(transcript, str):
+                raise BadRequest("transcript must be a string")
+            transcript = transcript.strip()
             if not transcript:
                 self.send_json(400, {"error": "Missing transcript"})
                 return
@@ -296,6 +324,8 @@ class NivaranHandler(SimpleHTTPRequestHandler):
             }
             save_incident(incident)
             self.send_json(200, {**analysis, "incident_id": incident["id"]})
+        except BadRequest as exc:
+            self.send_json(400, {"error": str(exc)})
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")
             self.send_json(exc.code, {"error": "OpenAI analysis failed", "detail": detail})

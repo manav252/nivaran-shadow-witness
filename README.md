@@ -263,6 +263,19 @@ The hackathon demo simulates the WhatsApp video scam flow and proves the importa
 
 ---
 
+## Tests
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+The tests use only the standard library. They cover the fallback
+classifier, the privacy fingerprint, static file rules, API error
+responses and concurrent vault writes. CI also runs `node --check` on
+the frontend scripts.
+
+---
+
 ## Validation
 
 Tested flows:

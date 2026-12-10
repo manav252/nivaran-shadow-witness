@@ -2,6 +2,7 @@
 import base64
 import json
 import os
+import re
 import threading
 import time
 import urllib.error
@@ -78,6 +79,16 @@ def privacy_fingerprint(analysis):
     }
 
 
+def mentions(text, terms):
+    """True if any term appears as a whole word (plurals and -ed/-ing allowed).
+
+    Plain substring checks flagged "know" as "now", "shopping" as "pin" and
+    "first" as "fir", which pushed harmless calls into the danger range.
+    """
+    pattern = r"\b(?:" + "|".join(re.escape(term) for term in terms) + r")(?:s|es|ed|ing)?\b"
+    return re.search(pattern, text) is not None
+
+
 def local_analyze(transcript):
     text = transcript.lower()
     authority_terms = ["police", "cyber", "bank", "rbi", "court", "aadhaar", "income tax"]
@@ -85,12 +96,12 @@ def local_analyze(transcript):
     urgency_terms = ["abhi", "immediately", "urgent", "now", "jaldi", "within", "today"]
     secret_terms = ["otp", "pin", "password", "cvv", "upi", "card", "account"]
     phishing_terms = ["link", "url", "website", "qr", "scan", "click", "dabaiye", "dabao", "open", "download", "install"]
-    has_hindi = any(word in text for word in ["hai", "hoon", "aap", "nahi", "batao", "warna", "karo"])
-    has_english = any(word in text for word in ["police", "otp", "warrant", "bank", "account", "verify"])
+    has_hindi = mentions(text, ["hai", "hoon", "aap", "nahi", "batao", "warna", "karo"])
+    has_english = mentions(text, ["police", "otp", "warrant", "bank", "account", "verify"])
     language = "hinglish" if has_hindi and has_english else "hi" if has_hindi else "en"
 
     def hits(terms, label):
-        return [f"{label}: {transcript}"] if any(term in text for term in terms) else []
+        return [f"{label}: {transcript}"] if mentions(text, terms) else []
 
     analysis = {
         "language": language,

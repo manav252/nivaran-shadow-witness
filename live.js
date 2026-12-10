@@ -407,13 +407,13 @@ async function analyzeTranscript(text) {
 
 function localAnalyze(transcript) {
   const text = transcript.toLowerCase();
-  const hasAuthority = /(police|cyber|bank|aadhaar|court|rbi|tax)/.test(text);
-  const hasFear = /(fir|warrant|arrest|illegal|freeze|case|block)/.test(text);
-  const hasUrgency = /(abhi|now|urgent|jaldi|immediately|today|warna)/.test(text);
-  const hasSecret = /(otp|pin|password|cvv|upi|account|card)/.test(text);
-  const hasPhishingLink = /(link|url|website|qr|scan|click|dabaiye|dabao|open|download|install)/.test(text);
-  const hasHindi = /(hai|hoon|aap|nahi|batao|warna|karo)/.test(text);
-  const hasEnglish = /(police|otp|warrant|bank|verify|account)/.test(text);
+  const hasAuthority = /\b(?:police|cyber|bank|aadhaar|court|rbi|tax)(?:s|es|ed|ing)?\b/.test(text);
+  const hasFear = /\b(?:fir|warrant|arrest|illegal|freeze|case|block)(?:s|es|ed|ing)?\b/.test(text);
+  const hasUrgency = /\b(?:abhi|now|urgent|jaldi|immediately|today|warna)(?:s|es|ed|ing)?\b/.test(text);
+  const hasSecret = /\b(?:otp|pin|password|cvv|upi|account|card)(?:s|es|ed|ing)?\b/.test(text);
+  const hasPhishingLink = /\b(?:link|url|website|qr|scan|click|dabaiye|dabao|open|download|install)(?:s|es|ed|ing)?\b/.test(text);
+  const hasHindi = /\b(?:hai|hoon|aap|nahi|batao|warna|karo)(?:s|es|ed|ing)?\b/.test(text);
+  const hasEnglish = /\b(?:police|otp|warrant|bank|verify|account)(?:s|es|ed|ing)?\b/.test(text);
   const score = Math.min(98, 12 + (hasAuthority ? 22 : 0) + (hasFear ? 22 : 0) + (hasUrgency ? 18 : 0) + (hasSecret ? 32 : 0) + (hasPhishingLink ? 28 : 0));
   return {
     language: hasHindi && hasEnglish ? "hinglish" : hasHindi ? "hi" : "en",

@@ -224,23 +224,28 @@ class NivaranHandler(SimpleHTTPRequestHandler):
             raise BadRequest("Request body must be a JSON object")
         return data
 
+    def route(self):
+        return urlsplit(self.path).path.rstrip("/") or "/"
+
     def do_POST(self):
-        if self.path == "/api/session":
+        route = self.route()
+        if route == "/api/session":
             self.handle_session()
             return
-        if self.path == "/api/transcribe":
+        if route == "/api/transcribe":
             self.handle_transcribe()
             return
-        if self.path == "/api/analyze":
+        if route == "/api/analyze":
             self.handle_analyze()
             return
         self.send_json(404, {"error": "Not found"})
 
     def do_GET(self):
-        if self.path == "/api/health":
+        route = self.route()
+        if route == "/api/health":
             self.send_json(200, {"ok": True, "openai_key": bool(OPENAI_API_KEY)})
             return
-        if self.path == "/api/incidents":
+        if route == "/api/incidents":
             self.send_json(200, {"incidents": load_incidents()})
             return
         if not is_public_path(self.path):

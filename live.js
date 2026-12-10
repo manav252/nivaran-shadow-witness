@@ -676,17 +676,16 @@ async function showIncidentVault() {
 }
 
 function renderVaultItem(item) {
-  const analysis = item.analysis || {};
-  const score = Number(analysis.risk_score || 0);
+  const score = Number(item.risk_score || 0);
   const date = item.created_at ? new Date(item.created_at * 1000).toLocaleTimeString() : "now";
-  const tags = [
-    analysis.language ? `Language: ${analysis.language}` : "Language: auto",
+  const summary = [
+    item.language ? `Language: ${item.language}` : "Language: auto",
     `${score}/100 risk`,
-    ...(analysis.secret_info_requests || []).length ? "Secret request" : "",
-  ].filter(Boolean).join(" | ");
+  ].join(" | ");
+  const tags = (item.tags || []).map((tag) => tag.replace(/_/g, " ")).join(", ") || "no scam signals";
   return `<div class="claim" style="grid-template-columns:90px 1fr;align-items:start">
     <b>${date}</b>
-    <p><strong>${tags}</strong><br>${escapeHtml(item.transcript || "No transcript stored")}</p>
+    <p><strong>${escapeHtml(summary)}</strong><br>${escapeHtml(tags)}</p>
   </div>`;
 }
 

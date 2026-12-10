@@ -60,6 +60,24 @@ def save_incident(incident):
         tmp_path.replace(INCIDENTS_PATH)
 
 
+SIGNAL_TAGS = {
+    "authority_claims": "authority_claim",
+    "fear_tactics": "fear_tactic",
+    "urgency_signals": "urgency",
+    "secret_info_requests": "secret_info_request",
+    "phishing_links": "phishing_link",
+}
+
+
+def privacy_fingerprint(analysis):
+    """What the vault keeps: signal tags and the score, never the words spoken."""
+    return {
+        "language": analysis.get("language"),
+        "tags": [tag for key, tag in SIGNAL_TAGS.items() if analysis.get(key)],
+        "risk_score": analysis.get("risk_score", 0),
+    }
+
+
 def local_analyze(transcript):
     text = transcript.lower()
     authority_terms = ["police", "cyber", "bank", "rbi", "court", "aadhaar", "income tax"]
@@ -229,7 +247,6 @@ class NivaranHandler(SimpleHTTPRequestHandler):
                 self.send_json(400, {"error": "Missing audio_base64"})
                 return
             result = transcribe_audio(base64.b64decode(audio_b64), filename, mime_type)
-            print("Whisper raw response:", json.dumps(result, ensure_ascii=False))
             self.send_json(200, {"text": result.get("text", "").strip(), "raw": result})
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")
@@ -260,13 +277,11 @@ class NivaranHandler(SimpleHTTPRequestHandler):
                 analysis = json.loads(result["choices"][0]["message"]["content"])
             else:
                 analysis = local_analyze(transcript)
-            print("Classifier response:", json.dumps(analysis, ensure_ascii=False))
             incident = {
                 "id": f"evt_{uuid4().hex[:10]}",
                 "session_id": data.get("session_id"),
                 "created_at": int(time.time()),
-                "transcript": transcript,
-                "analysis": analysis,
+                **privacy_fingerprint(analysis),
             }
             save_incident(incident)
             self.send_json(200, {**analysis, "incident_id": incident["id"]})

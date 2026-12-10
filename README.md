@@ -147,7 +147,7 @@ This demonstrates the intended user-authorized companion flow for WhatsApp-style
 ├── video.html      # WhatsApp video impersonation simulation
 ├── video.js        # Real-time video scam simulation + transfer flow
 ├── server.py       # Python backend API
-├── data/           # Local incident vault, created/updated by server
+├── data/           # Local incident vault (fingerprints only), created by server, not committed
 ├── index.html      # Supporting landing/prototype page
 ├── vault.html      # Supporting vault prototype page
 ├── radar.html      # Supporting radar prototype page
@@ -162,6 +162,10 @@ This demonstrates the intended user-authorized companion flow for WhatsApp-style
 cd /path/to/nivaran
 python3 server.py
 ```
+
+The server only needs the Python standard library (3.9+). It serves the
+project folder and keeps its vault in `data/` next to `server.py`, so it
+can also be started from another directory with `python3 /path/to/nivaran/server.py`.
 
 Open:
 
@@ -225,7 +229,21 @@ Without an API key, the app still runs using the local fallback classifier.
 | `/api/session` | `POST` | Create a call-analysis session |
 | `/api/transcribe` | `POST` | Transcribe a base64 audio chunk |
 | `/api/analyze` | `POST` | Classify transcript into scam-pressure signals |
-| `/api/incidents` | `GET` | Return stored local incident events |
+| `/api/incidents` | `GET` | Return stored privacy fingerprints |
+
+Malformed requests (invalid JSON, a missing or non-string `transcript`,
+bad base64 audio, bodies over 35 MB) get a `400` with an `error` message.
+Upstream OpenAI failures are passed through with their status code.
+
+### What the server keeps
+
+`/api/analyze` returns the full analysis to the page that asked for it,
+but `data/incidents.json` only stores the session id, time, language,
+signal tags (`authority_claim`, `fear_tactic`, `urgency`,
+`secret_info_request`, `phishing_link`) and risk score. Transcripts and
+Whisper output are not written to disk or to the console, and only
+HTML, JS, CSS and image files are served, never `data/`, `.git` or
+`server.py`. The vault keeps the latest 100 entries.
 
 ---
 

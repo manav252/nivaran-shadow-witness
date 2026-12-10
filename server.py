@@ -2,6 +2,7 @@
 import base64
 import json
 import os
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -13,9 +14,11 @@ from uuid import uuid4
 
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
 OPENAI_BASE = "https://api.openai.com/v1"
-DATA_DIR = Path("data")
-INCIDENTS_PATH = DATA_DIR / "incidents.json"
 STATIC_DIR = Path(__file__).resolve().parent
+DATA_DIR = STATIC_DIR / "data"
+INCIDENTS_PATH = DATA_DIR / "incidents.json"
+MAX_INCIDENTS = 100
+_incidents_lock = threading.Lock()
 STATIC_SUFFIXES = {".html", ".js", ".css", ".png", ".jpg", ".jpeg", ".svg", ".ico", ".webp", ".gif"}
 
 CLASSIFIER_PROMPT = """You are Nivaran, a scam-call analysis engine. You receive a transcript
@@ -38,16 +41,23 @@ a suspicious link under phishing_links."""
 
 
 def load_incidents():
-    DATA_DIR.mkdir(exist_ok=True)
-    if not INCIDENTS_PATH.exists():
-        INCIDENTS_PATH.write_text("[]", encoding="utf-8")
-    return json.loads(INCIDENTS_PATH.read_text(encoding="utf-8"))
+    try:
+        incidents = json.loads(INCIDENTS_PATH.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError):
+        return []
+    return incidents if isinstance(incidents, list) else []
 
 
 def save_incident(incident):
-    incidents = load_incidents()
-    incidents.append(incident)
-    INCIDENTS_PATH.write_text(json.dumps(incidents[-100:], indent=2), encoding="utf-8")
+    # The server is threaded, so two analyses finishing together could
+    # otherwise both read the old list and one incident would be lost.
+    with _incidents_lock:
+        incidents = load_incidents()
+        incidents.append(incident)
+        DATA_DIR.mkdir(exist_ok=True)
+        tmp_path = INCIDENTS_PATH.with_suffix(".json.tmp")
+        tmp_path.write_text(json.dumps(incidents[-MAX_INCIDENTS:], indent=2), encoding="utf-8")
+        tmp_path.replace(INCIDENTS_PATH)
 
 
 def local_analyze(transcript):

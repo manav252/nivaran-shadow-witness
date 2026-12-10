@@ -81,6 +81,28 @@ def privacy_fingerprint(analysis):
     }
 
 
+def normalize_analysis(analysis):
+    """Coerce model output into the shape the UI and vault expect.
+
+    The model is asked for JSON, but nothing stops it returning a string
+    instead of a list, a score as text, or a score above 100.
+    """
+    if not isinstance(analysis, dict):
+        analysis = {}
+    result = {"language": analysis.get("language") if analysis.get("language") in {"hi", "en", "hinglish"} else "en"}
+    for key in SIGNAL_TAGS:
+        value = analysis.get(key) or []
+        if isinstance(value, str):
+            value = [value]
+        result[key] = [str(item) for item in value if str(item).strip()] if isinstance(value, list) else []
+    try:
+        score = int(float(analysis.get("risk_score", 0)))
+    except (TypeError, ValueError):
+        score = 0
+    result["risk_score"] = max(0, min(score, 100))
+    return result
+
+
 def mentions(text, terms):
     """True if any term appears as a whole word (plurals and -ed/-ing allowed).
 
@@ -318,7 +340,7 @@ class NivaranHandler(SimpleHTTPRequestHandler):
                         "temperature": 0,
                     },
                 )
-                analysis = json.loads(result["choices"][0]["message"]["content"])
+                analysis = normalize_analysis(json.loads(result["choices"][0]["message"]["content"]))
             else:
                 analysis = local_analyze(transcript)
             incident = {

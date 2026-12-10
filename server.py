@@ -6,7 +6,8 @@ import time
 import urllib.error
 import urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+from urllib.parse import unquote, urlsplit
 from uuid import uuid4
 
 
@@ -14,6 +15,8 @@ OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
 OPENAI_BASE = "https://api.openai.com/v1"
 DATA_DIR = Path("data")
 INCIDENTS_PATH = DATA_DIR / "incidents.json"
+STATIC_DIR = Path(__file__).resolve().parent
+STATIC_SUFFIXES = {".html", ".js", ".css", ".png", ".jpg", ".jpeg", ".svg", ".ico", ".webp", ".gif"}
 
 CLASSIFIER_PROMPT = """You are Nivaran, a scam-call analysis engine. You receive a transcript
 chunk of a phone/video call, possibly in Hindi, Hinglish, or English.
@@ -136,7 +139,21 @@ def transcribe_audio(audio_bytes, filename, mime_type):
         return json.loads(res.read().decode("utf-8"))
 
 
+def is_public_path(url_path):
+    """Only the prototype's pages and assets are served, never data/, .git or server code."""
+    path = PurePosixPath(unquote(urlsplit(url_path).path))
+    parts = [part for part in path.parts if part != "/"]
+    if not parts:
+        return True
+    if any(part.startswith(".") or part in {"data", "__pycache__"} for part in parts):
+        return False
+    return path.suffix.lower() in STATIC_SUFFIXES
+
+
 class NivaranHandler(SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=str(STATIC_DIR), **kwargs)
+
     def send_json(self, status, payload):
         body = json.dumps(payload).encode("utf-8")
         self.send_response(status)
@@ -170,7 +187,17 @@ class NivaranHandler(SimpleHTTPRequestHandler):
         if self.path == "/api/incidents":
             self.send_json(200, {"incidents": load_incidents()})
             return
+        if not is_public_path(self.path):
+            self.send_json(404, {"error": "Not found"})
+            return
         super().do_GET()
+
+    def do_HEAD(self):
+        if not is_public_path(self.path):
+            self.send_response(404)
+            self.end_headers()
+            return
+        super().do_HEAD()
 
     def handle_session(self):
         self.send_json(

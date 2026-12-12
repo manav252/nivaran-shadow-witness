@@ -4,6 +4,7 @@ let risk = 8;
 let sessionId = "";
 let challengeCode = "";
 let running = false;
+let runId = 0; // bumped by Reject so a simulation in progress stops at its next step
 let callSeconds = 0;
 let callTimer = null;
 const script = [
@@ -69,9 +70,13 @@ async function saveLine(text) {
   }).catch(() => null);
 }
 
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 async function runSimulation() {
   if (running) return;
   running = true;
+  const myRun = ++runId;
+  const cancelled = () => myRun !== runId;
   $("#run").disabled = true;
   $("#transfer").disabled = true;
   $("#run").textContent = "Realtime sync running...";
@@ -82,18 +87,21 @@ async function runSimulation() {
   $("#callStatus").textContent = "Connecting...";
   setCaption("Connecting WhatsApp video to Nivaran...", true);
   await createSession();
-  await new Promise((resolve) => setTimeout(resolve, 500));
+  await wait(500);
+  if (cancelled()) return;
   $("#callStatus").textContent = "Live";
   startClock();
   for (const [type, text, score] of script) {
     setTalking(true);
     setCaption(text);
-    await new Promise((resolve) => setTimeout(resolve, 850));
+    await wait(850);
+    if (cancelled()) return;
     setRisk(score);
     addEvent(type, text);
     if (type !== "VISUAL") await saveLine(text);
     setTalking(false);
-    await new Promise((resolve) => setTimeout(resolve, 220));
+    await wait(220);
+    if (cancelled()) return;
   }
   challengeCode = `NVR-${Math.floor(1000 + Math.random() * 9000)}`;
   $("#code").textContent = challengeCode;
@@ -116,8 +124,11 @@ $("#run").onclick = runSimulation;
 $("#scan").onclick = runSimulation;
 $("#answer").onclick = runSimulation;
 $("#reject").onclick = () => {
+  runId += 1;
   running = false;
   clearInterval(callTimer);
+  $("#run").textContent = "Run again";
+  $("#run").disabled = false;
   $("#callStatus").textContent = "Rejected";
   setCaption("Call rejected. Camera protected.", true);
   setTalking(false);

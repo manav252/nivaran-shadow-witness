@@ -327,7 +327,7 @@ function showProofRoute(code) {
   panel.innerHTML = `
     <b style="display:block;margin-bottom:8px">PROOF-OF-AUTHORITY ROUTE</b>
     <p style="margin:0 0 10px;font-size:14px;line-height:1.65">
-      Private challenge generated: <strong>${code}</strong>. Do not reveal it to the caller.
+      Private challenge generated: <strong>${escapeHtml(code)}</strong>. Do not reveal it to the caller.
       Verification must happen through an independently found official channel.
     </p>
     <span>off-call verification</span>
@@ -817,7 +817,10 @@ function escapeHtml(value) {
 function hydrateVideoTransfer() {
   const params = new URLSearchParams(window.location.search);
   if (params.get("video") !== "1") return;
-  const code = params.get("challenge") || `NVR-${Math.floor(1000 + Math.random() * 9000)}`;
+  // The code comes from the URL, so accept only the NVR-1234 format video.js produces;
+  // anything else (including HTML) is replaced with a fresh code.
+  const fromUrl = params.get("challenge") || "";
+  const code = /^NVR-\d{4}$/.test(fromUrl) ? fromUrl : `NVR-${Math.floor(1000 + Math.random() * 9000)}`;
   latestChallengeCode = code;
   sessionFingerprintTags.add("authority_claim");
   sessionFingerprintTags.add("fear_tactic");

@@ -118,6 +118,16 @@ class ApiTests(unittest.TestCase):
             status, _ = self.request(path, body, raw)
             self.assertEqual(status, 400, (path, body, raw))
 
+    def test_openai_errors_are_reported_as_bad_gateway(self):
+        import io
+        from unittest import mock
+
+        error = urllib.error.HTTPError("https://api.openai.com", 401, "Unauthorized", {}, io.BytesIO(b'{"error": "bad key"}'))
+        with mock.patch.object(server, "OPENAI_API_KEY", "sk-test"), mock.patch.object(server, "openai_request", side_effect=error):
+            status, body = self.request("/api/analyze", {"transcript": "hello"})
+        self.assertEqual(status, 502)
+        self.assertEqual(json.loads(body)["upstream_status"], 401)
+
     def test_private_files_are_not_served(self):
         self.assertEqual(self.request("/server.py")[0], 404)
         self.assertEqual(self.request("/data/incidents.json")[0], 404)

@@ -334,8 +334,10 @@ class NivaranHandler(SimpleHTTPRequestHandler):
         except BadRequest as exc:
             self.send_json(400, {"error": str(exc)})
         except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", errors="replace")
-            self.send_json(exc.code, {"error": "OpenAI transcription failed", "detail": detail})
+            # OpenAI's own status (401 for a bad server key, 429...) is not the browser's
+            # fault: report it as a bad gateway, with the upstream code for debugging.
+            detail = exc.read().decode("utf-8", errors="replace")[:500]
+            self.send_json(502, {"error": "OpenAI transcription failed", "upstream_status": exc.code, "detail": detail})
         except Exception as exc:
             self.send_json(503, {"error": str(exc)})
 
@@ -376,8 +378,10 @@ class NivaranHandler(SimpleHTTPRequestHandler):
         except BadRequest as exc:
             self.send_json(400, {"error": str(exc)})
         except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", errors="replace")
-            self.send_json(exc.code, {"error": "OpenAI analysis failed", "detail": detail})
+            # OpenAI's own status (401 for a bad server key, 429...) is not the browser's
+            # fault: report it as a bad gateway, with the upstream code for debugging.
+            detail = exc.read().decode("utf-8", errors="replace")[:500]
+            self.send_json(502, {"error": "OpenAI analysis failed", "upstream_status": exc.code, "detail": detail})
         except Exception as exc:
             self.send_json(503, {"error": str(exc)})
 

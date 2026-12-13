@@ -106,6 +106,14 @@ class ApiTests(unittest.TestCase):
         self.assertNotIn("PIN", json.dumps(incident))
         self.assertIn("secret_info_request", incident["tags"])
 
+    def test_only_well_formed_session_ids_are_stored(self):
+        for sent, kept in [("nvr_ab12_video", "nvr_ab12_video"), ({"x": 1}, None), ("a" * 500, None), ("<b>", None)]:
+            status, body = self.request("/api/analyze", {"transcript": "hello there", "session_id": sent})
+            self.assertEqual(status, 200)
+            incident_id = json.loads(body)["incident_id"]
+            stored = json.loads(server.INCIDENTS_PATH.read_text())
+            self.assertEqual(next(i for i in stored if i["id"] == incident_id)["session_id"], kept, sent)
+
     def test_bad_requests_get_400(self):
         cases = [
             ("/api/analyze", None, b"{bad"),

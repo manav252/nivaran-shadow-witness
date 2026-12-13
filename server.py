@@ -202,6 +202,17 @@ def transcribe_audio(audio_bytes, filename, mime_type):
         return json.loads(res.read().decode("utf-8"))
 
 
+SESSION_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
+def session_id(value):
+    """The client's session id if it looks like one ("nvr_..._video"), else None.
+
+    It is stored in the incident vault, so arbitrary objects or long text are not kept.
+    """
+    return value if isinstance(value, str) and SESSION_ID.match(value) else None
+
+
 AUDIO_MIME = re.compile(r"^audio/[a-z0-9.+-]+$")
 
 
@@ -369,7 +380,7 @@ class NivaranHandler(SimpleHTTPRequestHandler):
                 analysis = local_analyze(transcript)
             incident = {
                 "id": f"evt_{uuid4().hex[:10]}",
-                "session_id": data.get("session_id"),
+                "session_id": session_id(data.get("session_id")),
                 "created_at": int(time.time()),
                 **privacy_fingerprint(analysis),
             }

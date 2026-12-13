@@ -202,6 +202,28 @@ def transcribe_audio(audio_bytes, filename, mime_type):
         return json.loads(res.read().decode("utf-8"))
 
 
+AUDIO_MIME = re.compile(r"^audio/[a-z0-9.+-]+$")
+
+
+def upload_mime_type(value):
+    """The client's audio type, or audio/webm if it is not a plain audio/* type.
+
+    It is written into a multipart header sent to OpenAI, so quotes or line
+    breaks from the browser must never get through.
+    """
+    if isinstance(value, str):
+        value = value.split(";", 1)[0].strip().lower()  # "audio/webm;codecs=opus"
+        if AUDIO_MIME.match(value):
+            return value
+    return "audio/webm"
+
+
+def upload_filename(value):
+    """A safe file name for the multipart header: letters, digits, dot, dash and underscore only."""
+    name = re.sub(r"[^A-Za-z0-9._-]", "_", value if isinstance(value, str) else "")[:80].strip("._")
+    return name or "nivaran-chunk.webm"
+
+
 def is_public_path(url_path):
     """Only the prototype's pages and assets are served, never data/, .git or server code."""
     path = PurePosixPath(unquote(urlsplit(url_path).path))
@@ -298,8 +320,8 @@ class NivaranHandler(SimpleHTTPRequestHandler):
             audio_b64 = data.get("audio_base64") or ""
             if not isinstance(audio_b64, str):
                 raise BadRequest("audio_base64 must be a string")
-            mime_type = data.get("mime_type") or "audio/webm"
-            filename = data.get("filename") or "nivaran-chunk.webm"
+            mime_type = upload_mime_type(data.get("mime_type"))
+            filename = upload_filename(data.get("filename"))
             if not audio_b64:
                 self.send_json(400, {"error": "Missing audio_base64"})
                 return

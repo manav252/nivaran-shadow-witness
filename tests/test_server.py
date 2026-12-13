@@ -124,6 +124,24 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.request("/live.html")[0], 200)
 
 
+class UploadHeaderTests(unittest.TestCase):
+    def test_mime_type_keeps_plain_audio_types_only(self):
+        self.assertEqual(server.upload_mime_type("audio/webm;codecs=opus"), "audio/webm")
+        self.assertEqual(server.upload_mime_type("audio/mp4"), "audio/mp4")
+        self.assertEqual(server.upload_mime_type('audio/webm\r\n\r\n--x\r\nContent-Disposition: form-data; name="model"'), "audio/webm")
+        self.assertEqual(server.upload_mime_type("text/html"), "audio/webm")
+        self.assertEqual(server.upload_mime_type(None), "audio/webm")
+
+    def test_filename_cannot_break_out_of_its_header(self):
+        name = server.upload_filename('a.webm"\r\nContent-Type: text/plain')
+        self.assertNotIn('"', name)
+        self.assertNotIn("\r", name)
+        self.assertNotIn("\n", name)
+        self.assertEqual(server.upload_filename("chunk-3.webm"), "chunk-3.webm")
+        self.assertEqual(server.upload_filename(""), "nivaran-chunk.webm")
+        self.assertEqual(server.upload_filename(["x"]), "nivaran-chunk.webm")
+
+
 class VaultTests(unittest.TestCase):
     def test_concurrent_saves_are_not_lost(self):
         with tempfile.TemporaryDirectory() as tmp:

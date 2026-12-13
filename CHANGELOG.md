@@ -3,9 +3,12 @@
 ## Unreleased
 
 ### Fixes
+- OpenAI errors come back as 502 with the upstream status, instead of passing on codes such as 401.
 - Pressing Reject during the WhatsApp video demo now stops the call instead of letting it play on to "Challenge armed".
 
 ### Security and privacy
+- The file name and audio type sent to Whisper are sanitised, so a crafted request cannot add fields to the OpenAI upload.
+- Only well-formed session ids are stored in the incident vault.
 - A crafted `live.html?video=1&challenge=...` link could inject script into the page; only `NVR-1234` codes are accepted now and the code is escaped.
 - The server only serves the prototype's HTML, JS, CSS and image files. `data/incidents.json`, `.git` and `server.py` were previously downloadable.
 - The incident vault stores a privacy fingerprint (language, signal tags, risk score) instead of the full transcript, matching the "What we actually store" panel. Transcripts and Whisper output are no longer printed to the console.

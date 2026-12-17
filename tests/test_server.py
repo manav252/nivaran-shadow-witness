@@ -159,6 +159,28 @@ class UploadHeaderTests(unittest.TestCase):
         self.assertEqual(server.upload_filename(""), "nivaran-chunk.webm")
         self.assertEqual(server.upload_filename(["x"]), "nivaran-chunk.webm")
 
+    def test_audio_containing_the_old_boundary_is_sent_whole(self):
+        import email.parser
+        import io
+        from unittest import mock
+
+        audio = b"\x1aE\xdf\xa3" + b"\r\n------nivaran-boundary--\r\n" + bytes(range(256))
+        sent = {}
+
+        def fake_urlopen(req, timeout):
+            sent["request"] = req
+            return io.BytesIO(b'{"text": "ok"}')
+
+        with mock.patch.object(server, "OPENAI_API_KEY", "sk-test"), mock.patch.object(server.urllib.request, "urlopen", fake_urlopen):
+            self.assertEqual(server.transcribe_audio(audio, "chunk.webm", "audio/webm"), {"text": "ok"})
+        req = sent["request"]
+        message = email.parser.BytesParser().parsebytes(
+            b"Content-Type: " + req.get_header("Content-type").encode() + b"\r\n\r\n" + req.data
+        )
+        parts = {part.get_param("name", header="content-disposition"): part.get_payload(decode=True) for part in message.get_payload()}
+        self.assertEqual(parts["model"], b"whisper-1")
+        self.assertEqual(parts["file"], audio)
+
 
 class VaultTests(unittest.TestCase):
     def test_concurrent_saves_are_not_lost(self):

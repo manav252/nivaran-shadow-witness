@@ -166,7 +166,11 @@ def transcribe_audio(audio_bytes, filename, mime_type):
     if not OPENAI_API_KEY:
         raise RuntimeError("OPENAI_API_KEY is not set")
 
-    boundary = "----nivaran-boundary"
+    # A fixed boundary could also turn up inside the audio bytes and cut the
+    # file short, so pick a random one that does not.
+    boundary = f"----nivaran-{uuid4().hex}"
+    while boundary.encode("ascii") in audio_bytes:
+        boundary = f"----nivaran-{uuid4().hex}"
     parts = []
 
     def add_field(name, value):

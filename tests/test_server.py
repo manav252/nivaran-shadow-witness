@@ -136,6 +136,23 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(status, 502)
         self.assertEqual(json.loads(body)["upstream_status"], 401)
 
+    def test_unparseable_model_output_is_a_bad_gateway(self):
+        from unittest import mock
+
+        replies = [
+            {"choices": [{"message": {"content": "Sure! Here is the JSON you asked for"}}]},
+            {"choices": []},
+            {"error": "something"},
+            {"choices": [{"message": {"content": None}}]},
+        ]
+        saved_before = len(server.load_incidents())
+        for reply in replies:
+            with mock.patch.object(server, "OPENAI_API_KEY", "sk-test"), mock.patch.object(server, "openai_request", return_value=reply):
+                status, body = self.request("/api/analyze", {"transcript": "hello"})
+            self.assertEqual(status, 502, reply)
+            self.assertIn("not valid JSON", json.loads(body)["error"])
+        self.assertEqual(len(server.load_incidents()), saved_before)
+
     def test_private_files_are_not_served(self):
         self.assertEqual(self.request("/server.py")[0], 404)
         self.assertEqual(self.request("/data/incidents.json")[0], 404)
@@ -196,7 +213,7 @@ class VaultTests(unittest.TestCase):
                     thread.join()
                 self.assertEqual(len(server.load_incidents()), 40)
                 server.INCIDENTS_PATH.write_text("{corrupt")
-                self.assertEqual(server.load_incidents(), [])
+                self.assertEqual(len(server.load_incidents()), saved_before)
             finally:
                 server.DATA_DIR, server.INCIDENTS_PATH = saved
 

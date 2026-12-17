@@ -379,7 +379,12 @@ class NivaranHandler(SimpleHTTPRequestHandler):
                         "temperature": 0,
                     },
                 )
-                analysis = normalize_analysis(json.loads(result["choices"][0]["message"]["content"]))
+                try:
+                    content = result["choices"][0]["message"]["content"]
+                    analysis = normalize_analysis(json.loads(content))
+                except (KeyError, IndexError, TypeError, json.JSONDecodeError):
+                    self.send_json(502, {"error": "OpenAI returned an analysis that is not valid JSON"})
+                    return
             else:
                 analysis = local_analyze(transcript)
             incident = {

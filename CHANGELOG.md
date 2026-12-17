@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Fixes
+- When OpenAI sends back an analysis that is not valid JSON, `/api/analyze` answers 502 instead of a 503 carrying the Python parse error.
 - Audio sent to Whisper uses a random multipart boundary. The fixed one could appear inside a recording and cut the file short.
 - OpenAI errors come back as 502 with the upstream status, instead of passing on codes such as 401.
 - Pressing Reject during the WhatsApp video demo now stops the call instead of letting it play on to "Challenge armed".

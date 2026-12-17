@@ -213,7 +213,7 @@ class VaultTests(unittest.TestCase):
                     thread.join()
                 self.assertEqual(len(server.load_incidents()), 40)
                 server.INCIDENTS_PATH.write_text("{corrupt")
-                self.assertEqual(len(server.load_incidents()), saved_before)
+                self.assertEqual(server.load_incidents(), [])
             finally:
                 server.DATA_DIR, server.INCIDENTS_PATH = saved
 
